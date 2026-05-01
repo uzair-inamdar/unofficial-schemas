@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uzair.inamdar.example/schemas/agent-frontmatter.schema.json",
+  "title": "Claude Code subagent frontmatter",
+  "description": "YAML frontmatter for a Claude Code subagent definition (.claude/agents/*.md or ~/.claude/agents/*.md). Source: https://code.claude.com/docs/en/sub-agents#supported-frontmatter-fields",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "description"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z]+(-[a-z0-9]+)*$",
+      "description": "Unique identifier using lowercase letters and hyphens. Used to invoke or reference the subagent (e.g., @agent-<name>, Agent(<name>))."
+    },
+    "description": {
+      "type": "string",
+      "description": "When Claude should delegate to this subagent. Claude reads this to decide whether to invoke the agent. Include phrases like \"use proactively\" to encourage automatic delegation."
+    },
+    "tools": {
+      "description": "Tools the subagent can use. Inherits all tools if omitted. Accepts a comma-separated string (\"Read, Grep, Glob\") or a YAML list. Use Agent(name1, name2) to allow only specific subagent types (only meaningful when run as the main thread via --agent).",
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      ]
+    },
+    "disallowedTools": {
+      "description": "Tools to deny, removed from the inherited or specified tool list. If both `tools` and `disallowedTools` are set, `disallowedTools` is applied first. Accepts a comma-separated string or a YAML list.",
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      ]
+    },
+    "model": {
+      "type": "string",
+      "description": "Model alias (`sonnet`, `opus`, `haiku`), a full model ID (e.g., `claude-opus-4-7`, `claude-sonnet-4-6`), or `inherit` to use the main conversation's model. Defaults to `inherit` if omitted.",
+      "examples": ["sonnet", "opus", "haiku", "inherit", "claude-opus-4-7", "claude-sonnet-4-6"]
+    },
+    "permissionMode": {
+      "type": "string",
+      "enum": ["default", "acceptEdits", "auto", "dontAsk", "bypassPermissions", "plan"],
+      "description": "How the subagent handles permission prompts. `default`=standard prompts; `acceptEdits`=auto-accept file edits in the working dir; `auto`=auto mode classifier; `dontAsk`=auto-deny prompts; `bypassPermissions`=skip prompts (use with caution); `plan`=read-only exploration. Parent's `bypassPermissions`, `acceptEdits`, or `auto` mode takes precedence."
+    },
+    "maxTurns": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Maximum number of agentic turns before the subagent stops."
+    },
+    "skills": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true,
+      "description": "Skills to preload into the subagent's context at startup. Full skill content is injected (not just made available for invocation). Subagents do not inherit skills from the parent; list them explicitly. Skills with `disable-model-invocation: true` cannot be preloaded."
+    },
+    "mcpServers": {
+      "type": "array",
+      "description": "MCP servers available to this subagent. Each item is either a string referencing an already-configured server (e.g. \"github\") or an object keyed by server name with an inline MCP server config (`stdio`, `http`, `sse`, `ws`). Inline servers connect on subagent start and disconnect on finish.",
+      "items": {
+        "oneOf": [
+          { "type": "string" },
+          {
+            "type": "object",
+            "minProperties": 1,
+            "additionalProperties": {
+              "type": "object",
+              "description": "Inline MCP server config. Same schema as .mcp.json server entries."
+            }
+          }
+        ]
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "description": "Lifecycle hooks scoped to this subagent. Keys are hook events (PreToolUse, PostToolUse, Stop, etc.). Stop is converted to SubagentStop at runtime when the agent runs as a subagent. See https://code.claude.com/docs/en/hooks#hooks-in-skills-and-agents.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "matcher": {
+              "type": "string",
+              "description": "Tool name or pattern (e.g., \"Bash\", \"Edit|Write\"). Omitted for events that have no matcher input (e.g. Stop)."
+            },
+            "hooks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["type", "command"],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": ["command"]
+                  },
+                  "command": { "type": "string" },
+                  "timeout": { "type": "integer", "minimum": 0 }
+                },
+                "additionalProperties": true
+              }
+            }
+          },
+          "additionalProperties": true
+        }
+      }
+    },
+    "memory": {
+      "type": "string",
+      "enum": ["user", "project", "local"],
+      "description": "Persistent memory scope for the subagent. `user`=~/.claude/agent-memory/<name>/ (cross-project); `project`=.claude/agent-memory/<name>/ (versioned with the project); `local`=.claude/agent-memory-local/<name>/ (project-specific, not versioned). Enabling memory automatically grants Read/Write/Edit on the memory dir and injects MEMORY.md (first 200 lines or 25KB) into the system prompt."
+    },
+    "background": {
+      "type": "boolean",
+      "default": false,
+      "description": "Set to true to always run this subagent as a background task (concurrent with the main conversation)."
+    },
+    "effort": {
+      "type": "string",
+      "enum": ["low", "medium", "high", "xhigh", "max"],
+      "description": "Effort level when this subagent is active. Overrides the session effort level. Available levels depend on the model. Defaults to inheriting from the session."
+    },
+    "isolation": {
+      "type": "string",
+      "enum": ["worktree"],
+      "description": "Set to `worktree` to run the subagent in a temporary git worktree (isolated copy of the repo). The worktree is auto-cleaned if the subagent makes no changes."
+    },
+    "color": {
+      "type": "string",
+      "enum": ["red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan"],
+      "description": "Display color for the subagent in the task list and transcript."
+    },
+    "initialPrompt": {
+      "type": "string",
+      "description": "Auto-submitted as the first user turn when this agent runs as the main session agent (via --agent or the `agent` setting). Commands and skills are processed. Prepended to any user-provided prompt."
+    }
+  },
+  "examples": [
+    {
+      "name": "code-reviewer",
+      "description": "Expert code review specialist. Proactively reviews code for quality, security, and maintainability. Use immediately after writing or modifying code.",
+      "tools": "Read, Grep, Glob, Bash",
+      "model": "inherit"
+    },
+    {
+      "name": "safe-researcher",
+      "description": "Read-only research agent",
+      "tools": ["Read", "Grep", "Glob", "Bash"],
+      "permissionMode": "plan",
+      "model": "haiku"
+    },
+    {
+      "name": "api-developer",
+      "description": "Implement API endpoints following team conventions",
+      "skills": ["api-conventions", "error-handling-patterns"],
+      "color": "blue"
+    },
+    {
+      "name": "browser-tester",
+      "description": "Tests features in a real browser using Playwright",
+      "mcpServers": [
+        {
+          "playwright": {
+            "type": "stdio",
+            "command": "npx",
+            "args": ["-y", "@playwright/mcp@latest"]
+          }
+        },
+        "github"
+      ]
+    }
+  ]
+}

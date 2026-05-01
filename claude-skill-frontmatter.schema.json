@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/uzair-inamdar/unofficial-schemas/claude-skill-frontmatter.schema.json",
+  "title": "Claude Code SKILL.md frontmatter",
+  "description": "YAML frontmatter for a Claude Code skill (SKILL.md). Source: https://code.claude.com/docs/en/skills#frontmatter-reference",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9-]{1,64}$",
+      "description": "Display name for the skill. If omitted, uses the directory name. Lowercase letters, numbers, and hyphens only (max 64 characters)."
+    },
+    "description": {
+      "type": "string",
+      "description": "What this skill does and when to use it. Claude uses this to decide when to apply the skill. If omitted, uses the first paragraph of markdown content. Front-load the key use case: the combined `description` and `when_to_use` text is truncated at 1,536 characters in the skill listing to reduce context usage."
+    },
+    "when_to_use": {
+      "type": "string",
+      "description": "Additional context for when Claude should invoke the skill, such as trigger phrases or example requests. Appended to `description` in the skill listing and counts toward the 1,536-character cap."
+    },
+    "argument-hint": {
+      "type": "string",
+      "description": "Hint shown during autocomplete to indicate expected arguments. Example: \"[issue-number]\" or \"[filename] [format]\"."
+    },
+    "arguments": {
+      "description": "Named positional arguments for $name substitution in the skill content. Accepts a space-separated string or a YAML list. Names map to argument positions in order.",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        }
+      ]
+    },
+    "disable-model-invocation": {
+      "type": "boolean",
+      "default": false,
+      "description": "Set to true to prevent Claude from automatically loading this skill. Use for workflows you want to trigger manually with /name. Also prevents the skill from being preloaded into subagents."
+    },
+    "user-invocable": {
+      "type": "boolean",
+      "default": true,
+      "description": "Set to false to hide from the / menu. Use for background knowledge users shouldn't invoke directly."
+    },
+    "allowed-tools": {
+      "description": "Tools Claude can use without asking permission when this skill is active. Accepts a space-separated string or a YAML list. Example: \"Read Grep\" or [\"Bash(git add *)\", \"Bash(git commit *)\"].",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      ]
+    },
+    "model": {
+      "type": "string",
+      "description": "Model to use when this skill is active. The override applies for the rest of the current turn and is not saved to settings; the session model resumes on your next prompt. Accepts the same values as /model, or `inherit` to keep the active model."
+    },
+    "effort": {
+      "type": "string",
+      "enum": ["low", "medium", "high", "xhigh", "max"],
+      "description": "Effort level when this skill is active. Overrides the session effort level. Available levels depend on the model."
+    },
+    "context": {
+      "type": "string",
+      "enum": ["fork"],
+      "description": "Set to `fork` to run in a forked subagent context."
+    },
+    "agent": {
+      "type": "string",
+      "description": "Which subagent type to use when `context: fork` is set. Built-in agents: `Explore`, `Plan`, `general-purpose`, or any custom subagent from `.claude/agents/`. If omitted, uses `general-purpose`."
+    },
+    "hooks": {
+      "type": "object",
+      "description": "Hooks scoped to this skill's lifecycle. See https://code.claude.com/docs/en/hooks#hooks-in-skills-and-agents for the configuration format.",
+      "additionalProperties": true
+    },
+    "paths": {
+      "description": "Glob patterns that limit when this skill is activated. Accepts a comma-separated string or a YAML list. When set, Claude loads the skill automatically only when working with files matching the patterns.",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      ]
+    },
+    "shell": {
+      "type": "string",
+      "enum": ["bash", "powershell"],
+      "default": "bash",
+      "description": "Shell to use for !`command` and ```! blocks in this skill. Setting `powershell` runs inline shell commands via PowerShell on Windows. Requires CLAUDE_CODE_USE_POWERSHELL_TOOL=1."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["agent"]
+      },
+      "then": {
+        "properties": {
+          "context": { "const": "fork" }
+        },
+        "required": ["context"]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "name": "explain-code",
+      "description": "Explains code with visual diagrams and analogies. Use when explaining how code works, teaching about a codebase, or when the user asks \"how does this work?\""
+    },
+    {
+      "name": "deploy",
+      "description": "Deploy the application to production",
+      "disable-model-invocation": true,
+      "allowed-tools": "Bash(git *) Bash(npm run build)"
+    },
+    {
+      "name": "deep-research",
+      "description": "Research a topic thoroughly across the codebase",
+      "context": "fork",
+      "agent": "Explore"
+    }
+  ]
+}
