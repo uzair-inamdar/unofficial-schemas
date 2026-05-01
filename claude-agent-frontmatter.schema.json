@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://uzair.inamdar.example/schemas/agent-frontmatter.schema.json",
+  "$id": "https://github.com/uzair-inamdar/unofficial-schemas/claude-agent-frontmatter.schema.json",
   "title": "Claude Code subagent frontmatter",
   "description": "YAML frontmatter for a Claude Code subagent definition (.claude/agents/*.md or ~/.claude/agents/*.md). Source: https://code.claude.com/docs/en/sub-agents#supported-frontmatter-fields",
   "type": "object",
